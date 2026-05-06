@@ -11,6 +11,7 @@ import {
   Map,
   MessageSquareText,
   PlayCircle,
+  Route,
   Search,
   Sparkles,
 } from "lucide-react";
@@ -30,6 +31,36 @@ type TutorChatResponse = {
   session_id: string;
   reply: string;
   messages: ChatMessage[];
+};
+
+type RoadmapLevel = "beginner" | "intermediate";
+type RoadmapGoal = "job" | "project" | "learning";
+
+type GeneratedRoadmap = {
+  title: string;
+  summary: string;
+  topics: {
+    title: string;
+    description: string;
+    outcome: string;
+  }[];
+  timeline: {
+    phase: string;
+    focus: string;
+    duration: string;
+    deliverable: string;
+  }[];
+  suggested_projects: {
+    title: string;
+    description: string;
+    difficulty: RoadmapLevel;
+  }[];
+};
+
+type RoadmapGenerateResponse = {
+  generation_id: string;
+  roadmap_id: string | null;
+  roadmap: GeneratedRoadmap;
 };
 
 const navItems = [
@@ -72,6 +103,12 @@ export default function Home() {
   ]);
   const [isTutorLoading, setIsTutorLoading] = useState(false);
   const [tutorError, setTutorError] = useState<string | null>(null);
+  const [roadmapLevel, setRoadmapLevel] = useState<RoadmapLevel>("beginner");
+  const [roadmapGoal, setRoadmapGoal] = useState<RoadmapGoal>("project");
+  const [generatedRoadmap, setGeneratedRoadmap] =
+    useState<RoadmapGenerateResponse | null>(null);
+  const [isRoadmapLoading, setIsRoadmapLoading] = useState(false);
+  const [roadmapError, setRoadmapError] = useState<string | null>(null);
 
   useEffect(() => {
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -137,6 +174,45 @@ export default function Home() {
       );
     } finally {
       setIsTutorLoading(false);
+    }
+  }
+
+  async function generateRoadmap() {
+    if (isRoadmapLoading) {
+      return;
+    }
+
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+    setRoadmapError(null);
+    setIsRoadmapLoading(true);
+
+    try {
+      const response = await fetch(`${apiUrl}/api/roadmaps/generate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          level: roadmapLevel,
+          goal: roadmapGoal,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        throw new Error(errorBody?.detail ?? "The roadmap could not be generated.");
+      }
+
+      setGeneratedRoadmap((await response.json()) as RoadmapGenerateResponse);
+    } catch (error) {
+      setRoadmapError(
+        error instanceof Error
+          ? error.message
+          : "The roadmap could not be generated.",
+      );
+    } finally {
+      setIsRoadmapLoading(false);
     }
   }
 
@@ -355,6 +431,140 @@ export default function Home() {
                   </div>
                   <Map className="h-5 w-5 text-slate-400" aria-hidden="true" />
                 </div>
+
+                <div className="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-950">
+                        Personalized generator
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        Generate topics, timeline, and projects with AI.
+                      </p>
+                    </div>
+                    <Route className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
+                  </div>
+
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="grid gap-2 text-sm font-medium text-slate-700">
+                      Level
+                      <select
+                        className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none"
+                        onChange={(event) =>
+                          setRoadmapLevel(event.target.value as RoadmapLevel)
+                        }
+                        value={roadmapLevel}
+                      >
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                      </select>
+                    </label>
+                    <label className="grid gap-2 text-sm font-medium text-slate-700">
+                      Goal
+                      <select
+                        className="h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm outline-none"
+                        onChange={(event) =>
+                          setRoadmapGoal(event.target.value as RoadmapGoal)
+                        }
+                        value={roadmapGoal}
+                      >
+                        <option value="job">Job</option>
+                        <option value="project">Project</option>
+                        <option value="learning">Learning</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <button
+                    className="mt-4 inline-flex h-10 w-fit items-center gap-2 rounded-lg bg-slate-950 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-300"
+                    disabled={isRoadmapLoading}
+                    onClick={generateRoadmap}
+                    type="button"
+                  >
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    {isRoadmapLoading ? "Generating" : "Generate roadmap"}
+                  </button>
+
+                  {roadmapError ? (
+                    <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                      {roadmapError}
+                    </p>
+                  ) : null}
+                </div>
+
+                {generatedRoadmap ? (
+                  <div className="mt-5 space-y-4">
+                    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                      <p className="text-sm font-semibold text-emerald-700">
+                        Saved roadmap
+                      </p>
+                      <h3 className="mt-2 text-lg font-semibold text-slate-950">
+                        {generatedRoadmap.roadmap.title}
+                      </h3>
+                      <p className="mt-2 text-sm leading-6 text-slate-600">
+                        {generatedRoadmap.roadmap.summary}
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                      <p className="text-sm font-semibold text-slate-950">Topics</p>
+                      <div className="mt-3 space-y-3">
+                        {generatedRoadmap.roadmap.topics.map((topic) => (
+                          <div className="border-t border-slate-100 pt-3" key={topic.title}>
+                            <p className="font-medium text-slate-950">{topic.title}</p>
+                            <p className="mt-1 text-sm leading-6 text-slate-600">
+                              {topic.description}
+                            </p>
+                            <p className="mt-1 text-sm text-slate-500">
+                              Outcome: {topic.outcome}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                      <p className="text-sm font-semibold text-slate-950">Timeline</p>
+                      <div className="mt-3 space-y-3">
+                        {generatedRoadmap.roadmap.timeline.map((item) => (
+                          <div className="border-t border-slate-100 pt-3" key={item.phase}>
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="font-medium text-slate-950">{item.phase}</p>
+                              <p className="shrink-0 text-sm text-slate-500">
+                                {item.duration}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-sm text-slate-600">{item.focus}</p>
+                            <p className="mt-1 text-sm text-slate-500">
+                              Deliverable: {item.deliverable}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                      <p className="text-sm font-semibold text-slate-950">
+                        Suggested projects
+                      </p>
+                      <div className="mt-3 space-y-3">
+                        {generatedRoadmap.roadmap.suggested_projects.map((project) => (
+                          <div className="border-t border-slate-100 pt-3" key={project.title}>
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="font-medium text-slate-950">{project.title}</p>
+                              <p className="shrink-0 text-sm capitalize text-slate-500">
+                                {project.difficulty}
+                              </p>
+                            </div>
+                            <p className="mt-1 text-sm leading-6 text-slate-600">
+                              {project.description}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : null}
 
                 <div className="mt-5 space-y-3">
                   {roadmapSteps.map((step) => (

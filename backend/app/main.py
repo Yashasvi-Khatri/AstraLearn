@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import check_database_connection
+from app.roadmap import router as roadmap_router
 from app.tutor import router as tutor_router
 
 app = FastAPI(
@@ -20,6 +21,7 @@ app.add_middleware(
 )
 
 app.include_router(tutor_router)
+app.include_router(roadmap_router)
 
 
 @app.get("/")

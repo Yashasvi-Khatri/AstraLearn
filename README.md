@@ -86,6 +86,20 @@ curl -X POST http://localhost:8000/api/tutor/chat \
   -d '{"message":"What is MCP?"}'
 ```
 
+Roadmap generator route:
+
+```bash
+curl -X POST http://localhost:8000/api/roadmaps/generate \
+  -H "Content-Type: application/json" \
+  -d '{"level":"beginner","goal":"project"}'
+```
+
+Apply the Step 5 database migration before using the roadmap generator:
+
+```bash
+psql "$DATABASE_URL" -f database/migrations/001_add_generated_roadmap_payloads.sql
+```
+
 ### 3. Run the Frontend
 
 Open a second terminal:

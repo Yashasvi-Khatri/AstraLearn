@@ -128,6 +128,20 @@ CREATE TABLE ai_interaction_messages (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE roadmap_generations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    roadmap_id UUID REFERENCES learning_roadmaps(id) ON DELETE SET NULL,
+    user_level user_level NOT NULL,
+    goal VARCHAR(40) NOT NULL CHECK (goal IN ('job', 'project', 'learning')),
+    title VARCHAR(180) NOT NULL,
+    summary TEXT NOT NULL,
+    topics JSONB NOT NULL DEFAULT '[]',
+    timeline JSONB NOT NULL DEFAULT '[]',
+    suggested_projects JSONB NOT NULL DEFAULT '[]',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE INDEX idx_learning_roadmaps_user_id ON learning_roadmaps(user_id);
 CREATE INDEX idx_modules_roadmap_id ON modules(roadmap_id);
 CREATE INDEX idx_lessons_module_id ON lessons(module_id);
@@ -139,3 +153,6 @@ CREATE INDEX idx_user_project_progress_user_id ON user_project_progress(user_id)
 CREATE INDEX idx_ai_sessions_user_id ON ai_interaction_sessions(user_id);
 CREATE INDEX idx_ai_messages_session_id ON ai_interaction_messages(session_id);
 CREATE INDEX idx_ai_messages_metadata ON ai_interaction_messages USING GIN (metadata);
+CREATE INDEX idx_roadmap_generations_user_id ON roadmap_generations(user_id);
+CREATE INDEX idx_roadmap_generations_roadmap_id ON roadmap_generations(roadmap_id);
+CREATE INDEX idx_roadmap_generations_goal ON roadmap_generations(goal);

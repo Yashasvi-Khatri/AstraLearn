@@ -14,7 +14,8 @@ CREATE TEMP TABLE ai_learning_test_ids (
     project_progress_id UUID,
     ai_session_id UUID,
     user_message_id UUID,
-    assistant_message_id UUID
+    assistant_message_id UUID,
+    roadmap_generation_id UUID
 ) ON COMMIT DROP;
 
 INSERT INTO ai_learning_test_ids DEFAULT VALUES;
@@ -32,7 +33,8 @@ WHERE table_schema = current_schema()
       'user_lesson_progress',
       'user_project_progress',
       'ai_interaction_sessions',
-      'ai_interaction_messages'
+      'ai_interaction_messages',
+      'roadmap_generations'
   )
 ORDER BY table_name;
 
@@ -191,6 +193,35 @@ UPDATE ai_learning_test_ids
 SET assistant_message_id = created_assistant_message.id
 FROM created_assistant_message;
 
+WITH created_roadmap_generation AS (
+    INSERT INTO roadmap_generations (
+        user_id,
+        roadmap_id,
+        user_level,
+        goal,
+        title,
+        summary,
+        topics,
+        timeline,
+        suggested_projects
+    )
+    SELECT
+        user_id,
+        roadmap_id,
+        'beginner',
+        'project',
+        'Generated AI agent roadmap',
+        'A generated roadmap for learning by building.',
+        '[{"title":"AI agent basics","description":"Learn agent loops, tools, and memory."}]'::jsonb,
+        '[{"phase":"Week 1","focus":"Foundations","deliverable":"Agent notes"}]'::jsonb,
+        '[{"title":"Simple AI tutor","description":"Build a chat tutor with memory."}]'::jsonb
+    FROM ai_learning_test_ids
+    RETURNING id
+)
+UPDATE ai_learning_test_ids
+SET roadmap_generation_id = created_roadmap_generation.id
+FROM created_roadmap_generation;
+
 -- READ: joined learner dashboard data.
 SELECT
     users.email,
@@ -248,6 +279,19 @@ JOIN ai_interaction_messages
     ON ai_interaction_messages.session_id = ai_learning_test_ids.ai_session_id
 ORDER BY ai_interaction_messages.created_at, ai_interaction_messages.id;
 
+-- READ: generated roadmap payload.
+SELECT
+    roadmap_generations.user_level,
+    roadmap_generations.goal,
+    roadmap_generations.title,
+    roadmap_generations.summary,
+    roadmap_generations.topics,
+    roadmap_generations.timeline,
+    roadmap_generations.suggested_projects
+FROM ai_learning_test_ids
+JOIN roadmap_generations
+    ON roadmap_generations.id = ai_learning_test_ids.roadmap_generation_id;
+
 -- DELETE: demonstrate cleanup order without persisting it.
 DELETE FROM ai_interaction_messages
 WHERE session_id = (SELECT ai_session_id FROM ai_learning_test_ids);
@@ -263,6 +307,9 @@ WHERE id = (SELECT lesson_progress_id FROM ai_learning_test_ids);
 
 DELETE FROM projects
 WHERE id = (SELECT project_id FROM ai_learning_test_ids);
+
+DELETE FROM roadmap_generations
+WHERE id = (SELECT roadmap_generation_id FROM ai_learning_test_ids);
 
 DELETE FROM users
 WHERE id = (SELECT user_id FROM ai_learning_test_ids);
